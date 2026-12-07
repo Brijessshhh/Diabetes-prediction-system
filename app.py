@@ -1,7 +1,3 @@
-"""GlucoLens: a diabetes risk check built entirely in Python with Streamlit.
-
-Run it with:  streamlit run app.py
-"""
 import warnings
 from pathlib import Path
 
@@ -12,50 +8,140 @@ import streamlit as st
 
 warnings.filterwarnings("ignore")  # the model was saved with an older scikit-learn; harmless here
 
-st.set_page_config(page_title="GlucoLens", page_icon="🩸", layout="centered")
+st.set_page_config(page_title="GlucoLens", page_icon="🌿", layout="centered")
+
+LANG = st.session_state.get("lang") or "en"  # set by the language switch at the bottom of this file
+
+
+def t(en, hi):
+    """Pick the English or Hindi text for the current language."""
+    return hi if LANG == "hi" else en
+
+
+# Fraunces for headings, DM Sans for body. Devanagari fallbacks keep Hindi looking right.
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,400..700&family=Noto+Sans+Devanagari:wght@400..700&family=Noto+Serif+Devanagari:wght@500..700&display=swap');
+.stApp, .stApp *:not([data-testid="stIconMaterial"]):not([class*="material"]) {
+    font-family: 'DM Sans', 'Noto Sans Devanagari', sans-serif;
+}
+.stApp :is(h1, h2, h3, h4), .stApp :is(h1, h2, h3, h4) * {
+    font-family: 'Fraunces', 'Noto Serif Devanagari', serif !important;
+    font-weight: 600 !important;
+    letter-spacing: -0.01em;
+    line-height: 1.25 !important;
+}
+.stApp h1 { font-size: 2.6rem !important; }
+.stApp [data-testid="stVerticalBlockBorderWrapper"] {
+    border-color: #CBDCC4 !important;
+    border-radius: 14px !important;
+    background: #FDFEFB;
+}
+</style>
+""", unsafe_allow_html=True)
 
 MODEL_PATH = Path(__file__).parent / "diabetes_svm_model.pkl"
 
 # column name, label, unit, hint, min, max, step (order matches the trained model)
 FIELDS = [
-    ("Pregnancies", "Pregnancies", "times", "Number of pregnancies", 0.0, 20.0, 1.0),
-    ("Glucose", "Glucose", "mg/dL", "Plasma glucose, 2 hours after a glucose drink", 40.0, 300.0, 1.0),
-    ("BloodPressure", "Blood pressure", "mm Hg", "Diastolic (the lower number)", 30.0, 140.0, 1.0),
-    ("SkinThickness", "Skin thickness", "mm", "Triceps skinfold thickness", 5.0, 100.0, 1.0),
-    ("Insulin", "Insulin", "µU/mL", "Serum insulin, 2 hours after a glucose drink", 10.0, 850.0, 1.0),
-    ("BMI", "BMI", "kg/m²", "Weight in kg divided by height in m, squared", 12.0, 70.0, 0.1),
-    ("DiabetesPedigreeFunction", "Family history", "index", "Diabetes pedigree score, usually 0.1 to 2.5", 0.05, 2.6, 0.01),
-    ("Age", "Age", "years", "Age in years", 18.0, 100.0, 1.0),
+    ("Pregnancies", t("Pregnancies", "गर्भधारण"), t("times", "बार"),
+     t("Number of pregnancies", "गर्भधारण की संख्या"), 0.0, 20.0, 1.0),
+    ("Glucose", t("Glucose", "ग्लूकोज़"), "mg/dL",
+     t("Plasma glucose, 2 hours after a glucose drink", "ग्लूकोज़ ड्रिंक के 2 घंटे बाद का प्लाज़्मा ग्लूकोज़"), 40.0, 300.0, 1.0),
+    ("BloodPressure", t("Blood pressure", "ब्लड प्रेशर"), "mm Hg",
+     t("Diastolic (the lower number)", "डायस्टोलिक (नीचे वाली संख्या)"), 30.0, 140.0, 1.0),
+    ("SkinThickness", t("Skin thickness", "त्वचा की मोटाई"), "mm",
+     t("Triceps skinfold thickness", "बाजू के पिछले हिस्से (ट्राइसेप्स) पर त्वचा की तह की मोटाई"), 5.0, 100.0, 1.0),
+    ("Insulin", t("Insulin", "इंसुलिन"), "µU/mL",
+     t("Serum insulin, 2 hours after a glucose drink", "ग्लूकोज़ ड्रिंक के 2 घंटे बाद का सीरम इंसुलिन"), 10.0, 850.0, 1.0),
+    ("BMI", t("BMI", "बीएमआई"), "kg/m²",
+     t("Weight in kg divided by height in m, squared. For Indians, 23 and above counts as overweight.",
+       "वज़न (किलो) को ऊँचाई (मीटर) के वर्ग से भाग दें। भारतीयों के लिए 23 या उससे ऊपर ओवरवेट माना जाता है।"), 12.0, 70.0, 0.1),
+    ("DiabetesPedigreeFunction", t("Family history", "पारिवारिक इतिहास"), t("index", "सूचकांक"),
+     t("Diabetes pedigree score, usually 0.1 to 2.5", "डायबिटीज़ पेडिग्री स्कोर, आमतौर पर 0.1 से 2.5"), 0.05, 2.6, 0.01),
+    ("Age", t("Age", "उम्र"), t("years", "वर्ष"),
+     t("Age in years", "उम्र (वर्षों में)"), 18.0, 100.0, 1.0),
 ]
-GROUPS = {"Your body": [7, 5, 3, 0], "Your blood and vitals": [1, 4, 2], "Your family": [6]}
+GROUPS = {t("Your body", "आपका शरीर"): [7, 5, 3, 0],
+          t("Your blood and vitals", "आपका ब्लड और वाइटल्स"): [1, 4, 2],
+          t("Your family", "आपका परिवार"): [6]}
 EXAMPLES = {"lo": [1, 92, 68, 19, 85, 24.3, 0.25, 25], "hi": [6, 168, 84, 35, 235, 36.4, 0.72, 49]}
 
+TIP_TITLES = {"high": t("Diabetic pattern", "डायबिटीज़ जैसा पैटर्न"),
+              "low": t("Non-diabetic pattern", "बिना डायबिटीज़ जैसा पैटर्न")}
 TIPS = {
-    "Diabetic pattern": (
-        "Your numbers look like those of people with diabetes. That’s a reason to get checked, "
-        "not a diagnosis, and small, steady habits really do make a difference.",
+    "high": (
+        t("Your numbers look like those of people with diabetes. That’s a reason to get checked, "
+          "not a diagnosis, and small, steady habits really do make a difference.",
+          "आपके नंबर डायबिटीज़ वाले लोगों जैसे दिखते हैं। यह जाँच करवाने की वजह है, निदान नहीं, "
+          "और छोटी-छोटी नियमित आदतें सचमुच फ़र्क़ डालती हैं।"),
         [
-            ("Confirm with a clinician", "Ask for a fasting glucose, HbA1c or oral glucose tolerance test. A diagnosis should be confirmed with repeat testing."),
-            ("Build a steadier plate", "Fill half your plate with vegetables, pick whole grains and legumes over refined carbohydrates, and cut back on sugary drinks."),
-            ("Move most days", "Aim for at least 150 minutes of moderate activity a week, such as brisk walking, spread across the week."),
-            ("Lose weight gradually", "If you carry extra weight, losing 5% to 7% of your body weight can lower the risk of type 2 diabetes."),
-            ("Check blood pressure and cholesterol", "They often rise alongside blood sugar. Ask for both at the same visit."),
-            ("Protect your sleep, stop smoking", "Aim for 7 to 8 hours of sleep. Quitting smoking helps insulin work better."),
-            ("Know the warning signs", "Extreme thirst, frequent urination, fatigue, blurred vision and slow-healing cuts need prompt medical attention."),
-            ("Already on medication?", "Never change a dose or stop treatment without your clinician’s advice."),
+            (t("Confirm with a clinician", "डॉक्टर से पुष्टि करवाएँ"),
+             t("Ask for a fasting glucose, HbA1c or oral glucose tolerance test. A diagnosis should be confirmed with repeat testing.",
+               "फास्टिंग ग्लूकोज़, HbA1c या ओरल ग्लूकोज़ टॉलरेंस टेस्ट के बारे में पूछें। निदान की पुष्टि दोबारा जाँच से होनी चाहिए।")),
+            (t("Build a steadier thali", "थाली को संतुलित बनाएँ"),
+             t("Fill half your thali with sabzi and salad, a quarter with dal, paneer, egg or curd, and a quarter with grain. "
+               "Stick to one or two rotis or a small katori of rice, and swap some wheat or rice for millets like ragi, jowar or bajra.",
+               "आधी थाली सब्ज़ी और सलाद से, चौथाई दाल, पनीर, अंडा या दही से और चौथाई अनाज से भरें। "
+               "एक-दो रोटी या एक छोटी कटोरी चावल तक रहें, और कुछ गेहूँ या चावल की जगह रागी, ज्वार या बाजरा लें।")),
+            (t("Rethink chai and sweets", "चाय और मिठाई पर ध्यान दें"),
+             t("Cut the sugar in chai, and skip sweetened drinks, packaged juices and mithai except for the rare treat. "
+               "Fried snacks like samosa and pakora add up fast.",
+               "चाय में चीनी कम करें, और मीठे पेय, पैकेट वाले जूस और मिठाई को कभी-कभार तक ही रखें। "
+               "समोसा-पकौड़े जैसे तले स्नैक्स जल्दी बहुत कैलोरी जोड़ देते हैं।")),
+            (t("Move most days", "लगभग रोज़ चलें-फिरें"),
+             t("Aim for at least 150 minutes of moderate activity a week. A 10 to 15 minute walk after meals helps blunt sugar spikes, and yoga or taking the stairs counts too.",
+               "हफ़्ते में कम से कम 150 मिनट मध्यम गतिविधि करें। खाने के बाद 10 से 15 मिनट टहलना शुगर के उछाल को कम करता है, और योग या सीढ़ियाँ चढ़ना भी गिना जाता है।")),
+            (t("Lose weight gradually", "वज़न धीरे-धीरे घटाएँ"),
+             t("Indians tend to face risk at lower weights, so aim for a BMI under 23 and a waist under 90 cm (men) or 80 cm (women). "
+               "Even losing 5% to 7% of your body weight helps.",
+               "भारतीयों में जोखिम कम वज़न पर ही बढ़ जाता है, इसलिए बीएमआई 23 से कम और कमर पुरुषों में 90 सेमी, महिलाओं में 80 सेमी से कम रखने का लक्ष्य रखें। "
+               "शरीर के वज़न का 5% से 7% घटाना भी फ़ायदा देता है।")),
+            (t("Check blood pressure and cholesterol", "ब्लड प्रेशर और कोलेस्ट्रॉल जँचवाएँ"),
+             t("They often rise alongside blood sugar. Ask for both at the same visit.",
+               "ये अक्सर ब्लड शुगर के साथ बढ़ते हैं। दोनों की जाँच एक ही बार में करवा लें।")),
+            (t("Protect your sleep, avoid tobacco", "नींद पूरी लें, तंबाकू से बचें"),
+             t("Aim for 7 to 8 hours of sleep. Quitting smoking and chewing tobacco (gutka, khaini) protects your heart and helps insulin work better.",
+               "7 से 8 घंटे सोएँ। सिगरेट और चबाने वाला तंबाकू (गुटखा, खैनी) छोड़ने से दिल सुरक्षित रहता है और इंसुलिन बेहतर काम करता है।")),
+            (t("Know the warning signs", "चेतावनी के लक्षण पहचानें"),
+             t("Extreme thirst, frequent urination, fatigue, blurred vision and slow-healing cuts need prompt medical attention.",
+               "बहुत ज़्यादा प्यास, बार-बार पेशाब, थकान, धुँधला दिखना और देर से भरने वाले घावों पर जल्दी डॉक्टर को दिखाएँ।")),
+            (t("Already on medication?", "पहले से दवा ले रहे हैं?"),
+             t("Never change a dose or stop treatment without your clinician’s advice.",
+               "डॉक्टर की सलाह के बिना कभी दवा की खुराक न बदलें और इलाज बंद न करें।")),
         ],
     ),
-    "Non-diabetic pattern": (
-        "Your numbers look like those of people without diabetes. Nice! Keep up what’s working, "
-        "because no tool catches everything.",
+    "low": (
+        t("Your numbers look like those of people without diabetes. Nice! Keep up what’s working, "
+          "because no tool catches everything.",
+          "आपके नंबर बिना डायबिटीज़ वाले लोगों जैसे दिखते हैं। बढ़िया! जो अच्छा चल रहा है उसे जारी रखें, "
+          "क्योंकि कोई भी टूल सब कुछ नहीं पकड़ पाता।"),
         [
-            ("Stay active", "Aim for at least 150 minutes of moderate activity a week and break up long periods of sitting."),
-            ("Eat for steady energy", "Favour vegetables, fruit, whole grains, legumes and nuts. Limit sugary drinks and heavily processed snacks."),
-            ("Keep a healthy weight", "Small, steady changes work better than crash diets. Excess weight is the strongest risk factor for type 2 diabetes."),
-            ("Get screened on schedule", "Screening is generally advised from age 35, about every three years, and earlier if you are overweight with other risk factors such as family history."),
-            ("Sleep well, manage stress", "Aim for 7 to 8 hours of sleep and make time for rest and activity you enjoy."),
-            ("Avoid smoking, limit alcohol", "Both raise long-term health risks, including the risk of diabetes."),
-            ("Watch your family history", "A close relative with diabetes raises your risk even when today’s numbers look fine. Mention it at checkups."),
+            (t("Stay active", "सक्रिय रहें"),
+             t("Aim for at least 150 minutes of moderate activity a week, walk after meals, and break up long periods of sitting.",
+               "हफ़्ते में कम से कम 150 मिनट मध्यम गतिविधि करें, खाने के बाद टहलें, और लंबे समय तक लगातार बैठे न रहें।")),
+            (t("Eat for steady energy", "टिकाऊ ऊर्जा के लिए खाएँ"),
+             t("Make dal, sabzi, salad and curd regulars. Choose whole wheat, brown rice or millets over maida and polished rice, "
+               "keep rice and roti portions moderate, and go easy on sugar in chai, packaged juices and mithai.",
+               "दाल, सब्ज़ी, सलाद और दही को रोज़ की थाली में रखें। मैदा और पॉलिश्ड चावल की जगह साबुत गेहूँ, ब्राउन राइस या मोटे अनाज चुनें, "
+               "चावल-रोटी की मात्रा संतुलित रखें, और चाय, पैकेट वाले जूस और मिठाई में चीनी कम रखें।")),
+            (t("Watch your waist, not just your weight", "सिर्फ़ वज़न नहीं, कमर भी देखें"),
+             t("Indians face higher diabetes risk at lower BMI and with belly fat. Aim for a BMI under 23 and a waist under 90 cm (men) or 80 cm (women).",
+               "भारतीयों में कम बीएमआई और पेट की चर्बी के साथ भी डायबिटीज़ का जोखिम ज़्यादा होता है। बीएमआई 23 से कम और कमर पुरुषों में 90 सेमी, महिलाओं में 80 सेमी से कम रखें।")),
+            (t("Get screened on schedule", "समय पर जाँच करवाएँ"),
+             t("Type 2 diabetes tends to show up earlier in Indians than in many other groups. Ask your doctor about starting screening before 35, "
+               "especially with extra weight or family history, and how often to repeat it.",
+               "भारतीयों में टाइप 2 डायबिटीज़ कई अन्य समूहों से जल्दी दिखती है। डॉक्टर से पूछें कि 35 से पहले जाँच कब शुरू करें, "
+               "खासकर वज़न ज़्यादा हो या परिवार में डायबिटीज़ हो, और जाँच कितने समय पर दोहरानी है।")),
+            (t("Sleep well, manage stress", "अच्छी नींद लें, तनाव सँभालें"),
+             t("Aim for 7 to 8 hours of sleep and make time for rest and activity you enjoy, such as yoga or a walk.",
+               "7 से 8 घंटे सोएँ और आराम व पसंदीदा गतिविधि, जैसे योग या सैर, के लिए समय निकालें।")),
+            (t("Avoid tobacco, limit alcohol", "तंबाकू से बचें, शराब सीमित रखें"),
+             t("Smoking, gutka, khaini and heavy drinking all raise long-term health risks, including the risk of diabetes.",
+               "सिगरेट, गुटखा, खैनी और ज़्यादा शराब, सभी लंबे समय में सेहत का जोखिम बढ़ाते हैं, डायबिटीज़ का भी।")),
+            (t("Watch your family history", "पारिवारिक इतिहास पर नज़र रखें"),
+             t("A close relative with diabetes raises your risk even when today’s numbers look fine. Mention it at checkups.",
+               "किसी करीबी रिश्तेदार को डायबिटीज़ हो तो आज के नंबर ठीक होने पर भी आपका जोखिम बढ़ता है। चेकअप में डॉक्टर को बताएँ।")),
         ],
     ),
 }
@@ -86,16 +172,27 @@ def score(values):
 
 def status(i, v):
     if v is None:
-        return "Typical value used"
-    if i == 1:
-        return "Normal range" if v < 140 else "Prediabetes range" if v < 200 else "Diabetes range"
-    if i == 2:
-        return "Normal" if v < 80 else "Elevated" if v < 90 else "High"
-    if i == 5:
-        return "Underweight" if v < 18.5 else "Healthy range" if v < 25 else "Overweight" if v < 30 else "Obesity range"
+        return t("Typical value used", "आम मान लिया गया")
+    if i == 1:  # 2-hour glucose tolerance bands
+        return (t("Normal range", "सामान्य दायरा") if v < 140 else
+                t("Prediabetes range", "प्रीडायबिटीज़ दायरा") if v < 200 else t("Diabetes range", "डायबिटीज़ दायरा"))
+    if i == 2:  # diastolic
+        return t("Normal", "सामान्य") if v < 80 else t("Elevated", "थोड़ा ऊँचा") if v < 90 else t("High", "ऊँचा")
+    if i == 5:  # Asian-Indian BMI cutoffs: overweight from 23, obesity from 25
+        return (t("Underweight", "कम वज़न") if v < 18.5 else t("Healthy range", "सेहतमंद दायरा") if v < 23 else
+                t("Overweight", "ओवरवेट") if v < 25 else t("Obesity range", "मोटापे का दायरा"))
     med = load_model().named_steps["imputer"].statistics_[i]
     r = v / med
-    return "Above training median" if r > 1.15 else "Below training median" if r < 0.85 else "Near training median"
+    return (t("Above training median", "आम मान से ऊपर") if r > 1.15 else
+            t("Below training median", "आम मान से नीचे") if r < 0.85 else t("Near training median", "आम मान के आसपास"))
+
+
+def label(i):
+    return FIELDS[i][1]
+
+
+def label_in_sentence(i):
+    return label(i) if LANG == "hi" or i == 5 else label(i).lower()
 
 
 def read_inputs():
@@ -110,52 +207,74 @@ def analyse():
         if v is not None:
             rest = vals.copy()
             rest[i] = None
-            impact[FIELDS[i][1]] = s - score(rest)
+            impact[i] = s - score(rest)  # keyed by field index so labels follow the language switch
     return {"vals": vals, "score": s, "impact": impact, "name": st.session_state.get("name", "").strip()}
 
 
 def disclaimer():
-    st.info("**A friendly reminder: this isn’t a diagnosis.** The model learned from a small dataset, so it can be "
-            "wrong for people unlike those it was trained on. Only a blood test ordered by a clinician can diagnose "
-            "diabetes. If you have symptoms or a worrying result, talk to a doctor.")
-    st.caption("Made with care as an educational demo. Everything stays on your device and nothing is uploaded.")
+    st.info(t("**A friendly reminder: this isn’t a diagnosis.** The model learned from a small, older dataset that may not "
+              "reflect people in India, so it can be wrong for people unlike those it was trained on. Only a blood test "
+              "ordered by a clinician can diagnose diabetes. If you have symptoms or a worrying result, talk to a doctor.",
+              "**एक दोस्ताना याद दिलाना: यह निदान नहीं है।** यह मॉडल एक छोटे, पुराने डेटासेट से सीखा है जो शायद भारत के लोगों "
+              "को सही से न दर्शाए, इसलिए यह गलत भी हो सकता है। डायबिटीज़ की पुष्टि केवल डॉक्टर द्वारा बताया गया ब्लड टेस्ट "
+              "ही कर सकता है। लक्षण हों या नतीजा चिंताजनक लगे, तो डॉक्टर से मिलें।"))
+    st.caption(t("Made with care as an educational demo. Everything stays on your device and nothing is uploaded.",
+                 "शैक्षणिक डेमो के रूप में सावधानी से बनाया गया। सब कुछ आपके डिवाइस पर रहता है, कुछ अपलोड नहीं होता।"))
 
 
 # ----------------------------------------------------------------------------- pages
 def home_view():
     pipe = load_model()
     imp, sc, svm = pipe.named_steps["imputer"], pipe.named_steps["scaler"], pipe.named_steps["svm"]
-    st.caption("Hi there 👋")
-    st.title("Let’s check in on your health.")
-    st.markdown("##### Share a few numbers from your last checkup. We’ll walk you through what they might mean "
-                "in plain language, then offer some friendly tips that fit you.")
-    st.page_link(input_page, label="Let’s get started", icon="👉")
+    st.caption(t("Hi there 👋", "नमस्ते 🙏"))
+    st.title(t("Let’s check in on your health.", "आइए, आपकी सेहत की एक झलक लें।"))
+    st.markdown("##### " + t(
+        "Share a few numbers from your last checkup. We’ll walk you through what they might mean "
+        "in plain language, then offer friendly tips that fit Indian food and daily life.",
+        "पिछले चेकअप के कुछ नंबर साझा कीजिए। हम सरल भाषा में बताएँगे कि उनका क्या मतलब हो सकता है, "
+        "और भारतीय खान-पान और रोज़मर्रा की ज़िंदगी के हिसाब से काम की सलाह देंगे।"))
+    st.page_link(input_page, label=t("Let’s get started", "शुरू करें"), icon="👉")
 
-    st.header("Here’s how it goes")
-    steps = [("Tell us your numbers", "Type in what you have from a recent checkup. Skip anything you don’t know and we’ll use a typical value."),
-             ("See the big picture", "We’ll show whether your numbers look more like people with or without diabetes, and what stood out most."),
-             ("Get tips that fit you", "Everyday habits to try, drawn from widely used diabetes and preventive-health guidance.")]
-    for col, (t, b) in zip(st.columns(3), steps):
+    st.header(t("Here’s how it goes", "यह ऐसे काम करता है"))
+    steps = [
+        (t("Tell us your numbers", "अपने नंबर बताइए"),
+         t("Type in what you have from a recent checkup. Skip anything you don’t know and we’ll use a typical value.",
+           "हाल के चेकअप से जो नंबर आपके पास हैं, भरें। जो पता न हो उसे छोड़ दें, हम आम मान इस्तेमाल करेंगे।")),
+        (t("See the big picture", "पूरी तस्वीर देखें"),
+         t("We’ll show whether your numbers look more like people with or without diabetes, and what stood out most.",
+           "हम बताएँगे कि आपके नंबर डायबिटीज़ वाले लोगों जैसे हैं या बिना डायबिटीज़ वाले लोगों जैसे, और सबसे ज़्यादा असर किसका रहा।")),
+        (t("Get tips that fit you", "अपने लिए सुझाव पाएँ"),
+         t("Everyday habits to try, from roti and dal portions to a walk after dinner, drawn from widely used diabetes and preventive-health guidance.",
+           "रोज़ की आदतें, रोटी-दाल की मात्रा से लेकर खाने के बाद टहलने तक, डायबिटीज़ और रोकथाम की आम सलाह पर आधारित।")),
+    ]
+    for col, (title, body) in zip(st.columns(3), steps):
         with col, st.container(border=True):
-            st.subheader(t)
-            st.write(b)
+            st.subheader(title)
+            st.write(body)
 
-    st.header("Curious what’s under the hood?")
-    st.write("We like showing our work. Here’s everything this app is made of.")
-    st.markdown("**Your 8 values** › **Median fill** › **Standardise** › **SVM score** › **Your result**")
+    st.header(t("Curious what’s under the hood?", "अंदर क्या चलता है?"))
+    st.write(t("We like showing our work. Here’s everything this app is made of.",
+               "हम अपना काम खुलकर दिखाते हैं। इस ऐप में जो कुछ है, यहाँ है।"))
+    st.markdown(t("**Your 8 values** › **Median fill** › **Standardise** › **SVM score** › **Your result**",
+                  "**आपके 8 मान** › **खाली जगह भरना** › **स्केलिंग** › **SVM स्कोर** › **आपका नतीजा**"))
     specs = {
-        "Machine learning model": [
-            ("Algorithm", "Support vector machine (SVC)"), ("Kernel", svm.kernel.upper()),
-            ("Regularisation C", f"{svm.C:g}"), ("Gamma", f"{svm.gamma} ({svm._gamma:g})"),
-            ("Class weights", str(svm.class_weight).title()), ("Support vectors", f"{int(svm.n_support_.sum())}"),
-            ("Output", "Score. Above 0 means diabetic pattern")],
-        "Preprocessing": [
-            ("Missing values", f"{imp.strategy.title()} imputation"), ("Scaling", "StandardScaler"),
-            ("Fitted on", f"{int(sc.n_samples_seen_)} training records")],
-        "Inputs": [(f[1], f"{f[2]}") for f in FIELDS],
-        "App": [("Built with", "Python and Streamlit, no HTML or CSS"), ("Model file", "diabetes_svm_model.pkl (joblib)"),
-                ("Libraries", "scikit-learn 1.6.1, pandas, joblib"), ("Navigation", "Three pages with st.navigation"),
-                ("Your data", "Stays in your session. No accounts, no storage")],
+        t("Machine learning model", "मशीन लर्निंग मॉडल"): [
+            (t("Algorithm", "एल्गोरिदम"), "Support vector machine (SVC)"), (t("Kernel", "कर्नेल"), svm.kernel.upper()),
+            (t("Regularisation C", "रेगुलराइज़ेशन C"), f"{svm.C:g}"), ("Gamma", f"{svm.gamma} ({svm._gamma:g})"),
+            (t("Class weights", "क्लास वेट"), str(svm.class_weight).title()),
+            (t("Support vectors", "सपोर्ट वेक्टर"), f"{int(svm.n_support_.sum())}"),
+            (t("Output", "आउटपुट"), t("Score. Above 0 means diabetic pattern", "स्कोर। 0 से ऊपर यानी डायबिटीज़ जैसा पैटर्न"))],
+        t("Preprocessing", "प्रीप्रोसेसिंग"): [
+            (t("Missing values", "खाली मान"), t(f"{imp.strategy.title()} imputation", f"{imp.strategy} (माध्यिका) से भरना")),
+            (t("Scaling", "स्केलिंग"), "StandardScaler"),
+            (t("Fitted on", "प्रशिक्षण"), t(f"{int(sc.n_samples_seen_)} training records", f"{int(sc.n_samples_seen_)} रिकॉर्ड"))],
+        t("Inputs", "इनपुट"): [(f[1], f"{f[2]}") for f in FIELDS],
+        t("App", "ऐप"): [
+            (t("Built with", "बनाया गया"), t("Python and Streamlit, plus a little CSS for fonts", "Python और Streamlit से, फ़ॉन्ट के लिए थोड़ी CSS के साथ")),
+            (t("Languages", "भाषाएँ"), t("English and Hindi", "अंग्रेज़ी और हिन्दी")),
+            (t("BMI bands", "बीएमआई श्रेणियाँ"), t("Asian-Indian cutoffs (overweight from 23, obesity from 25)", "एशियाई-भारतीय पैमाने (ओवरवेट 23 से, मोटापा 25 से)")),
+            (t("Model file", "मॉडल फ़ाइल"), "diabetes_svm_model.pkl (joblib)"),
+            (t("Your data", "आपका डेटा"), t("Stays in your session. No accounts, no storage", "आपके सेशन में ही रहता है। कोई अकाउंट नहीं, कोई स्टोरेज नहीं"))],
     }
     for col, (title, rows) in zip(st.columns(2) * 2, specs.items()):
         with col, st.container(border=True):
@@ -177,89 +296,111 @@ def clear_inputs():
 
 def input_view():
     med = load_model().named_steps["imputer"].statistics_
-    st.title("Tell us a little about you.")
-    st.write("Add whatever you have to hand, at least three numbers. Anything you skip, we’ll fill in with a "
-             "typical value, so no stress about gaps.")
+    st.title(t("Tell us a little about you.", "अपने बारे में थोड़ा बताइए।"))
+    st.write(t("Add whatever you have to hand, at least three numbers. Anything you skip, we’ll fill in with a "
+               "typical value, so no stress about gaps.",
+               "जो नंबर आपके पास हैं, भरें (कम से कम तीन)। जो छोड़ेंगे, उसकी जगह हम आम मान लेंगे, इसलिए चिंता न करें।"))
     b1, b2, b3 = st.columns(3)
-    b1.button("Try lower-risk example", on_click=load_example, args=("lo",), use_container_width=True)
-    b2.button("Try higher-risk example", on_click=load_example, args=("hi",), use_container_width=True)
-    b3.button("Clear", on_click=clear_inputs, use_container_width=True)
+    b1.button(t("Try lower-risk example", "कम जोखिम वाला उदाहरण"), on_click=load_example, args=("lo",), use_container_width=True)
+    b2.button(t("Try higher-risk example", "ज़्यादा जोखिम वाला उदाहरण"), on_click=load_example, args=("hi",), use_container_width=True)
+    b3.button(t("Clear", "साफ़ करें"), on_click=clear_inputs, use_container_width=True)
 
-    st.text_input("What should we call you? (optional)", key="name", max_chars=24,
-                  help="Only used on this page. It isn’t saved or sent anywhere.")
+    st.text_input(t("What should we call you? (optional)", "हम आपको क्या कहकर बुलाएँ? (वैकल्पिक)"), key="name", max_chars=24,
+                  help=t("Only shown in your results. It isn’t saved or sent anywhere.",
+                         "सिर्फ़ आपके नतीजों में दिखेगा। इसे कहीं सहेजा या भेजा नहीं जाता।"))
     for title, ids in GROUPS.items():
         with st.container(border=True):
             st.subheader(title)
             for i in ids:
-                name, label, unit, hint, lo, hi, step = FIELDS[i]
-                st.number_input(f"{label} ({unit})", min_value=lo, max_value=hi, value=None, step=step,
-                                format="%g", key=f"f_{name}", placeholder=f"Typical {med[i]:g}", help=hint)
+                name, lab, unit, hint, lo, hi, step = FIELDS[i]
+                st.number_input(f"{lab} ({unit})", min_value=lo, max_value=hi, value=None, step=step,
+                                format="%g", key=f"f_{name}", placeholder=t(f"Typical {med[i]:g}", f"आम मान {med[i]:g}"), help=hint)
 
     n = sum(v is not None for v in read_inputs())
-    if st.button("Show me what this means", type="primary", disabled=n < 3, use_container_width=True):
+    if st.button(t("Show me what this means", "इसका मतलब बताइए"), type="primary", disabled=n < 3, use_container_width=True):
         st.session_state["result"] = analyse()
         st.switch_page(results_page)
-    st.caption(f"{n} of 8 entered. Looking good!" if n >= 3 else f"{n} of 8 entered. Just {3 - n} more and we can take a look.")
+    st.caption(t(f"{n} of 8 entered. Looking good!", f"8 में से {n} भरे। बढ़िया!") if n >= 3 else
+               t(f"{n} of 8 entered. Just {3 - n} more and we can take a look.",
+                 f"8 में से {n} भरे। बस {3 - n} और भरिए, फिर हम देख सकते हैं।"))
 
 
 def results_view():
     r = st.session_state.get("result")
     if not r:
-        st.title("Nothing to show yet")
-        st.write("Pop in a few numbers and we’ll take a look together.")
-        st.page_link(input_page, label="Add my numbers", icon="✍️")
+        st.title(t("Nothing to show yet", "अभी दिखाने को कुछ नहीं"))
+        st.write(t("Pop in a few numbers and we’ll take a look together.", "कुछ नंबर भरिए, फिर हम साथ मिलकर देखेंगे।"))
+        st.page_link(input_page, label=t("Add my numbers", "मेरे नंबर भरें"), icon="✍️")
         return
     s, vals = r["score"], r["vals"]
     hi, near = s > 0, abs(s) < 0.25
     name = f", {r['name']}" if r["name"] else ""
 
-    st.caption(f"Here’s what we found{name}")
-    st.markdown("# :orange[Diabetic pattern]" if hi else "# :green[Non-diabetic pattern]")
+    st.caption(t(f"Here’s what we found{name}", f"आपके नतीजे{name}"))
+    st.markdown(f"# :orange[{TIP_TITLES['high']}]" if hi else f"# :green[{TIP_TITLES['low']}]")
     st.markdown("##### " + (
-        "Your numbers look more like those of people with diabetes. That doesn’t mean you have it, but it’s a good "
-        "reason to talk with a doctor and get a proper blood test." if hi else
-        "Good news: your numbers look more like those of people without diabetes. It’s still worth keeping up the "
-        "healthy habits below.") + (" You’re close to the line, though, so please treat this as a rough guide." if near else ""))
+        t("Your numbers look more like those of people with diabetes. That doesn’t mean you have it, but it’s a good "
+          "reason to talk with a doctor and get a proper blood test.",
+          "आपके नंबर डायबिटीज़ वाले लोगों जैसे दिखते हैं। इसका मतलब यह नहीं कि आपको डायबिटीज़ है, लेकिन डॉक्टर से मिलकर "
+          "ब्लड टेस्ट करवाना अच्छा रहेगा।") if hi else
+        t("Good news: your numbers look more like those of people without diabetes. It’s still worth keeping up the "
+          "healthy habits below.",
+          "अच्छी खबर: आपके नंबर बिना डायबिटीज़ वाले लोगों जैसे दिखते हैं। फिर भी नीचे दी गई सेहतमंद आदतें अपनाते रहना फ़ायदेमंद है।")
+    ) + (t(" You’re close to the line, though, so please treat this as a rough guide.",
+           " आप सीमा के काफ़ी पास हैं, इसलिए इसे मोटा अंदाज़ा ही मानें।") if near else ""))
     st.progress(min(max((s + 1.8) / 3.6, 0.0), 1.0))
-    st.caption("◂ Non-diabetic   |   Diabetic ▸")
-    st.caption(f"Model score {s:+.2f}, from {len(r['impact'])} of 8 measurements.")
+    st.caption(t("◂ Non-diabetic   |   Diabetic ▸", "◂ बिना डायबिटीज़   |   डायबिटीज़ ▸"))
+    st.caption(t(f"Model score {s:+.2f}, from {len(r['impact'])} of 8 measurements.",
+                 f"मॉडल स्कोर {s:+.2f}, 8 में से {len(r['impact'])} माप से।"))
 
     with st.container(border=True):
-        st.subheader("What stood out")
-        st.caption("Bars to the right nudged the result toward diabetes, bars to the left toward the opposite.")
-        impact = pd.Series(r["impact"]).sort_values(key=abs, ascending=False)
-        st.bar_chart(impact, horizontal=True, color="#0071E3")
+        st.subheader(t("What stood out", "सबसे ज़्यादा क्या दिखा"))
+        st.caption(t("Bars to the right nudged the result toward diabetes, bars to the left toward the opposite.",
+                     "दाईं ओर की पट्टियों ने नतीजे को डायबिटीज़ की ओर धकेला, बाईं ओर की ने उलटी दिशा में।"))
+        impact = pd.Series({label(i): d for i, d in r["impact"].items()}).sort_values(key=abs, ascending=False)
+        st.bar_chart(impact, horizontal=True, color="#2D6A4F")
 
     with st.container(border=True):
-        st.subheader("Your measurements")
-        st.caption("Glucose bands apply to a 2-hour glucose tolerance test.")
+        st.subheader(t("Your measurements", "आपके माप"))
+        st.caption(t("Glucose bands apply to a 2-hour glucose tolerance test. BMI bands use Asian-Indian cutoffs.",
+                     "ग्लूकोज़ की श्रेणियाँ 2 घंटे के ग्लूकोज़ टॉलरेंस टेस्ट पर लागू होती हैं। बीएमआई की श्रेणियाँ एशियाई-भारतीय पैमानों पर आधारित हैं।"))
         table = pd.DataFrame({
-            "Measure": [f[1] for f in FIELDS],
-            "Your value": ["Not entered" if v is None else f"{v:g} {f[2]}" for v, f in zip(vals, FIELDS)],
-            "Assessment": [status(i, v) for i, v in enumerate(vals)]})
+            t("Measure", "माप"): [f[1] for f in FIELDS],
+            t("Your value", "आपका मान"): [t("Not entered", "भरा नहीं गया") if v is None else f"{v:g} {f[2]}" for v, f in zip(vals, FIELDS)],
+            t("Assessment", "आकलन"): [status(i, v) for i, v in enumerate(vals)]})
         st.dataframe(table, hide_index=True, width="stretch")
 
     with st.container(border=True):
-        st.subheader("In plain words")
-        up = [k.lower() if k != "BMI" else k for k, d in r["impact"].items() if d > 0.05][:3]
-        dn = [k.lower() if k != "BMI" else k for k, d in r["impact"].items() if d < -0.05][:3]
-        st.markdown(f"- **Raising the score:** {', '.join(up) if up else 'nothing strongly'}.\n"
-                    f"- **Lowering the score:** {', '.join(dn) if dn else 'nothing strongly'}.")
-        if len(r["impact"]) < 8:
-            st.markdown(f"- **Missing data:** {8 - len(r['impact'])} blank value(s) were replaced with typical numbers, so the score is less certain.")
+        st.subheader(t("In plain words", "सरल शब्दों में"))
+        ranked = sorted(r["impact"].items(), key=lambda kv: abs(kv[1]), reverse=True)
+        up = [label_in_sentence(i) for i, d in ranked if d > 0.05][:3]
+        dn = [label_in_sentence(i) for i, d in ranked if d < -0.05][:3]
+        none = t("nothing strongly", "कुछ खास नहीं")
+        st.markdown(f"- **{t('Raising the score:', 'स्कोर बढ़ाने वाले:')}** {', '.join(up) if up else none}.\n"
+                    f"- **{t('Lowering the score:', 'स्कोर घटाने वाले:')}** {', '.join(dn) if dn else none}.")
+        missing = 8 - len(r["impact"])
+        if missing:
+            st.markdown(t(f"- **Missing data:** {missing} blank value(s) were replaced with typical numbers, so the score is less certain.",
+                          f"- **खाली मान:** {missing} खाली मान की जगह आम मान लिए गए, इसलिए स्कोर कम पक्का है।"))
 
     with st.container(border=True):
-        st.subheader("Small steps that help")
-        pick = st.radio("Show tips for", list(TIPS), index=0 if hi else 1, horizontal=True, label_visibility="collapsed")
+        st.subheader(t("Small steps that help", "छोटे कदम, बड़ा फ़र्क़"))
+        pick = st.radio("tips", list(TIPS), index=0 if hi else 1, format_func=TIP_TITLES.get,
+                        horizontal=True, label_visibility="collapsed")
         intro, items = TIPS[pick]
         st.write(intro)
-        for t, b in items:
-            st.markdown(f"**{t}**  \n{b}")
-    st.page_link(input_page, label="Edit my numbers", icon="✍️")
+        for title, body in items:
+            st.markdown(f"**{title}**  \n{body}")
+    st.page_link(input_page, label=t("Edit my numbers", "मेरे नंबर बदलें"), icon="✍️")
     disclaimer()
 
 
-home_page = st.Page(home_view, title="Overview", icon="🏠", url_path="home", default=True)
-input_page = st.Page(input_view, title="Your numbers", icon="✍️", url_path="input")
-results_page = st.Page(results_view, title="Results", icon="📊", url_path="results")
-st.navigation([home_page, input_page, results_page], position="top").run()
+home_page = st.Page(home_view, title=t("Overview", "परिचय"), icon="🏠", url_path="home", default=True)
+input_page = st.Page(input_view, title=t("Your numbers", "आपके नंबर"), icon="✍️", url_path="input")
+results_page = st.Page(results_view, title=t("Results", "नतीजे"), icon="📊", url_path="results")
+page = st.navigation([home_page, input_page, results_page], position="top")
+
+_, switch = st.columns([3, 2])
+switch.radio("Language / भाषा", ["en", "hi"], key="lang", horizontal=True, label_visibility="collapsed",
+             format_func=lambda c: {"en": "English", "hi": "हिन्दी"}[c])
+page.run()
