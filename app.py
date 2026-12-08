@@ -1,3 +1,4 @@
+import base64
 import warnings
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import streamlit as st
 
 warnings.filterwarnings("ignore")  # the model was saved with an older scikit-learn; harmless here
 
-st.set_page_config(page_title="GlucoLens", page_icon="🌿", layout="wide")
+st.set_page_config(page_title="GlycoSense", page_icon="🌿", layout="wide")
 
 LANG = st.session_state.get("lang") or "en"  # set by the language switch at the bottom of this file
 
@@ -28,7 +29,7 @@ st.markdown("""
  radial-gradient(ellipse at 7% 12%,rgba(41,168,122,.38),transparent 34%),
  radial-gradient(ellipse at 92% 78%,rgba(145,221,181,.20),transparent 34%),
  linear-gradient(135deg,#061F18 0%,#0b3024 52%,#061F18 100%);background-attachment:fixed}
-[data-testid="stHeader"]{background:rgba(6,31,24,.35)}
+
 .block-container{max-width:1100px;padding-top:2rem;padding-bottom:3rem}
 .stApp :is(h1,h2,h3,h4),.stApp :is(h1,h2,h3,h4) *{font-family:'Manrope','Noto Sans Devanagari',sans-serif!important;font-weight:800!important;letter-spacing:-.01em;line-height:1.25!important}
 .stApp :is(h1,h2,h3,h4){color:var(--cream)}
@@ -51,6 +52,22 @@ div[data-baseweb="input"] input{color:var(--cream)!important}
 .stButton>button:disabled{opacity:.45}
 [data-testid="stAlert"]{background:rgba(145,221,181,.10);border:1px solid rgba(145,221,181,.30);border-radius:16px}
 [data-testid="stAlert"] *{color:var(--cream)!important}
+[data-testid="stHeader"]{background:rgba(6,31,24,.94)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.stApp h1{padding-top:.2rem}
+.stApp h2{font-size:1.9rem!important}
+.stApp h3{font-size:1.3rem!important}
+.stApp h5{font-weight:500!important;font-size:1.12rem!important;line-height:1.65!important;color:var(--muted)!important}
+.st-key-hero [data-testid="stPageLink-NavLink"]{margin-top:12px;padding:0 24px;border:1px solid rgba(231,247,212,.5)!important;background:linear-gradient(115deg,#29A87A,#145C43)!important}
+.st-key-hero [data-testid="stPageLink-NavLink"] *{color:#fff!important}
+hr{border-color:rgba(145,221,181,.2)!important}
+[data-testid="stAlert"],[data-testid="stAlertContainer"]{background:rgba(20,92,67,.45)!important;border:1px solid rgba(145,221,181,.32)!important;border-radius:16px!important}
+[data-testid="stAlert"] *{color:#E7F7D4!important}
+.st-key-lang [role="radiogroup"]{width:fit-content;margin-left:auto;padding:6px 16px;border-radius:50px;border:1px solid rgba(231,247,212,.28);background:rgba(231,247,212,.08)}
+label[data-baseweb="radio"]:has(input:checked)>div:first-child{background-color:#29A87A!important;border-color:#29A87A!important}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.brand,.brand *{font-family:'Manrope',sans-serif!important;font-size:1.6rem;font-weight:800;color:#E7F7D4;letter-spacing:-.02em}
+.brand b{color:#91DDB5}
+.brand img{border-radius:14px}
 </style>
 """, unsafe_allow_html=True)
 
@@ -61,6 +78,16 @@ def card():
     """A glass card (styled in the CSS above)."""
     _card_n[0] += 1
     return st.container(key=f"card_{_card_n[0]}")
+
+
+LOGO_SVG = (Path(__file__).parent / "logo.svg").read_text() if (Path(__file__).parent / "logo.svg").exists() else ""
+LOGO_B64 = base64.b64encode(LOGO_SVG.encode()).decode()
+
+
+def brand():
+    """Logo plus wordmark."""
+    img = f'<img src="data:image/svg+xml;base64,{LOGO_B64}" width="46" height="46">' if LOGO_SVG else ""
+    st.markdown(f'<div class="brand">{img}<span>Glyco<b>Sense</b></span></div>', unsafe_allow_html=True)
 
 
 MODEL_PATH = Path(__file__).parent / "diabetes_svm_model.pkl"
@@ -241,8 +268,8 @@ def disclaimer():
               "**एक दोस्ताना याद दिलाना: यह निदान नहीं है।** यह मॉडल एक छोटे, पुराने डेटासेट से सीखा है जो शायद भारत के लोगों "
               "को सही से न दर्शाए, इसलिए यह गलत भी हो सकता है। डायबिटीज़ की पुष्टि केवल डॉक्टर द्वारा बताया गया ब्लड टेस्ट "
               "ही कर सकता है। लक्षण हों या नतीजा चिंताजनक लगे, तो डॉक्टर से मिलें।"))
-    st.caption(t("Made with care as an educational demo. Everything stays on your device and nothing is uploaded.",
-                 "शैक्षणिक डेमो के रूप में सावधानी से बनाया गया। सब कुछ आपके डिवाइस पर रहता है, कुछ अपलोड नहीं होता।"))
+    st.caption(t("GlycoSense · Made with care as an educational demo. Everything stays on your device and nothing is uploaded.",
+                 "ग्लाइकोसेन्स · शैक्षणिक डेमो के रूप में सावधानी से बनाया गया। सब कुछ आपके डिवाइस पर रहता है, कुछ अपलोड नहीं होता।"))
 
 
 # ----------------------------------------------------------------------------- pages
@@ -250,6 +277,7 @@ def home_view():
     pipe = load_model()
     imp, sc, svm = pipe.named_steps["imputer"], pipe.named_steps["scaler"], pipe.named_steps["svm"]
     with st.container(key="hero"):
+        brand()
         st.caption(t("Hi there 👋", "नमस्ते 🙏"))
         st.title(t("Let’s check in on your health.", "आइए, आपकी सेहत की एक झलक लें।"))
         st.markdown("##### " + t(
@@ -307,10 +335,13 @@ def home_view():
             (t("Model file", "मॉडल फ़ाइल"), "diabetes_svm_model.pkl (joblib)"),
             (t("Your data", "आपका डेटा"), t("Stays in your session. No accounts, no storage", "आपके सेशन में ही रहता है। कोई अकाउंट नहीं, कोई स्टोरेज नहीं"))],
     }
-    for col, (title, rows) in zip(st.columns(2) * 2, specs.items()):
-        with col, card():
-            st.subheader(title)
-            st.markdown("\n".join(f"- **{k}:** {v}" for k, v in rows))
+    items = list(specs.items())
+    items = [items[0], items[2], items[1], items[3]]  # pair similar-height cards in each row
+    for row in (items[:2], items[2:]):
+        for col, (title, rows) in zip(st.columns(2), row):
+            with col, card():
+                st.subheader(title)
+                st.markdown("\n".join(f"- **{k}:** {v}" for k, v in rows))
     with card():
         st.subheader(t("Limitations", "सीमाएँ"))
         st.markdown(t(
@@ -442,7 +473,7 @@ input_page = st.Page(input_view, title=t("Your numbers", "आपके नंब
 results_page = st.Page(results_view, title=t("Results", "नतीजे"), icon="📊", url_path="results")
 page = st.navigation([home_page, input_page, results_page], position="top")
 
-_, switch = st.columns([3, 2])
+_, switch = st.columns([2, 1])
 switch.radio("Language / भाषा", ["en", "hi"], key="lang", horizontal=True, label_visibility="collapsed",
              format_func=lambda c: {"en": "English", "hi": "हिन्दी"}[c])
 page.run()
