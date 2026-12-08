@@ -11,7 +11,7 @@ warnings.filterwarnings("ignore")  # the model was saved with an older scikit-le
 
 st.set_page_config(page_title="GlycoSense", page_icon="🌿", layout="wide")
 
-LANG = st.session_state.get("lang") or "en"  # set by the language switch in the top bar
+LANG = st.session_state.get("lang") or "en"  # set by the language switch at the bottom of this file
 
 
 def t(en, hi):
@@ -62,24 +62,7 @@ div[data-baseweb="input"] input{color:var(--cream)!important}
 hr{border-color:rgba(145,221,181,.2)!important}
 [data-testid="stAlert"],[data-testid="stAlertContainer"]{background:rgba(20,92,67,.45)!important;border:1px solid rgba(145,221,181,.32)!important;border-radius:16px!important}
 [data-testid="stAlert"] *{color:#E7F7D4!important}
-.st-key-lang [role="radiogroup"],.st-key-nav [role="radiogroup"]{flex-wrap:nowrap;gap:4px;padding:4px;border-radius:50px;border:1px solid rgba(231,247,212,.28);background:rgba(231,247,212,.08)}
-.st-key-nav [role="radiogroup"]{width:100%}
-.st-key-lang{display:flex;justify-content:flex-end}
-:is(.st-key-lang,.st-key-nav) label[data-baseweb="radio"]{flex:1;justify-content:center;margin:0;padding:8px 14px;border-radius:50px;cursor:pointer;transition:.2s}
-:is(.st-key-lang,.st-key-nav) label[data-baseweb="radio"]>div:first-child{display:none}
-:is(.st-key-lang,.st-key-nav) label p{color:var(--cream)!important;font-weight:700;white-space:nowrap;margin:0}
-:is(.st-key-lang,.st-key-nav) label:has(input:checked){background:linear-gradient(115deg,#29A87A,#145C43);box-shadow:0 6px 18px rgba(41,168,122,.3)}
-.brand img{width:40px;height:40px}
-@media(max-width:640px){
- .block-container{padding:1rem .8rem 3rem}
- .stApp h1{font-size:1.9rem!important}
- .st-key-hero{padding:24px 20px}
- .brand,.brand *{font-size:1.2rem}
- .st-key-topbar [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important;align-items:center;gap:.5rem}
- .st-key-topbar [data-testid="stColumn"],.st-key-topbar [data-testid="column"]{min-width:0!important}
- :is(.st-key-lang,.st-key-nav) label[data-baseweb="radio"]{padding:7px 8px}
- :is(.st-key-lang,.st-key-nav) label p{font-size:.85rem}
-}
+.st-key-lang [role="radiogroup"]{width:fit-content;margin-left:auto;padding:6px 16px;border-radius:50px;border:1px solid rgba(231,247,212,.28);background:rgba(231,247,212,.08)}
 label[data-baseweb="radio"]:has(input:checked)>div:first-child{background-color:#29A87A!important;border-color:#29A87A!important}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .brand,.brand *{font-family:'Manrope',sans-serif!important;font-size:1.6rem;font-weight:800;color:#E7F7D4;letter-spacing:-.02em}
@@ -97,7 +80,7 @@ def card():
     return st.container(key=f"card_{_card_n[0]}")
 
 
-LOGO_SVG = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#91DDB5"/><stop offset="1" stop-color="#29A87A"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="#0b3024"/><path d="M32 10C24 22 17 29 17 38a15 15 0 0030 0c0-9-7-16-15-28z" fill="url(#g)"/><path d="M22 38h6l3-6 4 11 3-5h4" fill="none" stroke="#061F18" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'''
+LOGO_SVG = (Path(__file__).parent / "logo.svg").read_text() if (Path(__file__).parent / "logo.svg").exists() else ""
 LOGO_B64 = base64.b64encode(LOGO_SVG.encode()).decode()
 
 
@@ -294,8 +277,9 @@ def home_view():
     pipe = load_model()
     imp, sc, svm = pipe.named_steps["imputer"], pipe.named_steps["scaler"], pipe.named_steps["svm"]
     with st.container(key="hero"):
-        st.caption(t("Namaste 🙏 Glad you’re here.", "नमस्ते 🙏 आपका स्वागत है।"))
-        st.title(t("Let’s look at your health together.", "आइए, साथ मिलकर आपकी सेहत देखें।"))
+        brand()
+        st.caption(t("Hi there 👋", "नमस्ते 🙏"))
+        st.title(t("Let’s check in on your health.", "आइए, आपकी सेहत की एक झलक लें।"))
         st.markdown("##### " + t(
             "Share a few numbers from your last checkup. We’ll walk you through what they might mean "
             "in plain language, then offer friendly tips that fit Indian food and daily life.",
@@ -484,32 +468,12 @@ def results_view():
     disclaimer()
 
 
-home_page = st.Page(home_view, title="home", url_path="home", default=True)
-input_page = st.Page(input_view, title="input", url_path="input")
-results_page = st.Page(results_view, title="results", url_path="results")
-PAGES = {"home": home_page, "input": input_page, "results": results_page}
-page = st.navigation(list(PAGES.values()), position="hidden")  # we draw our own nav
-cur = next((k for k, p in PAGES.items() if p.title == page.title), "home")
+home_page = st.Page(home_view, title=t("Overview", "परिचय"), icon="🏠", url_path="home", default=True)
+input_page = st.Page(input_view, title=t("Your numbers", "आपके नंबर"), icon="✍️", url_path="input")
+results_page = st.Page(results_view, title=t("Results", "नतीजे"), icon="📊", url_path="results")
+page = st.navigation([home_page, input_page, results_page], position="top")
 
-NAV = {"home": t("🏠 Overview", "🏠 परिचय"), "input": t("✍️ Numbers", "✍️ नंबर"), "results": t("📊 Results", "📊 नतीजे")}
-
-
-def _go():
-    st.session_state["_goto"] = st.session_state["nav"]
-
-
-goto = st.session_state.pop("_goto", None)
-if goto and goto != cur:
-    st.switch_page(PAGES[goto])
-st.session_state["nav"] = cur  # keep the slider in sync with the current page
-
-with st.container(key="topbar"):
-    c1, c2 = st.columns([3, 2])
-    with c1:
-        brand()
-    with c2:
-        st.radio("Language / भाषा", ["en", "hi"], key="lang", horizontal=True, label_visibility="collapsed",
-                 format_func=lambda c: {"en": "EN", "hi": "हिं"}[c])
-st.radio("Menu", list(PAGES), key="nav", horizontal=True, label_visibility="collapsed",
-         format_func=NAV.get, on_change=_go)
+_, switch = st.columns([2, 1])
+switch.radio("Language / भाषा", ["en", "hi"], key="lang", horizontal=True, label_visibility="collapsed",
+             format_func=lambda c: {"en": "English", "hi": "हिन्दी"}[c])
 page.run()
